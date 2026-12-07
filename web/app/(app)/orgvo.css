@@ -1,0 +1,71 @@
+/* Tokens from DESIGN.md. The chrome is ink and gray; every color on screen comes from the cast in
+   components/cast. In the base layer so Tailwind utilities on an .orgvo element (a portalled popup) still win. */
+@layer base {
+  .orgvo {
+    --orgvo-bg: #ffffff;
+    --orgvo-ink: #131316;
+    --orgvo-ink-2: #44444d;
+    --orgvo-muted: #6e6e78;
+    --orgvo-line: #efefec;
+    --orgvo-panel: #f5f5f3;
+    --orgvo-new: #fff3c4;
+    --orgvo-new-ink: #6b5200;
+    --orgvo-pending: #f5a524;
+    --orgvo-pending-ink: #8a5300;
+    --orgvo-ok: #10a760;
+    --orgvo-ok-ink: #0b7a45;
+    --orgvo-off: #b4b4bb;
+    --orgvo-error: #e5484d;
+    --orgvo-error-ink: #c9282d;
+    --orgvo-accent: #404df0;
+    --orgvo-accent-wash: #eef0ff;
+    --orgvo-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.25);
+    background: var(--orgvo-bg);
+    color: var(--orgvo-ink);
+    font-family: var(--font-general-sans), ui-sans-serif, system-ui, sans-serif;
+    font-size: 15px;
+    font-weight: 450;
+    line-height: 1.65;
+  }
+  .orgvo h1 { font-size: 32px; line-height: 1.1; font-weight: 500; letter-spacing: -0.035em; }
+  .orgvo .orgvo-card { background: var(--orgvo-bg); border: 1px solid var(--orgvo-line); border-radius: 28px; }
+  .orgvo .orgvo-panel { background: var(--orgvo-panel); border-radius: 28px; }
+  .orgvo .orgvo-pill { border-radius: 999px; }
+  .orgvo .orgvo-meta { font-size: 13px; color: var(--orgvo-muted); }
+  .orgvo .orgvo-mono { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 12px; letter-spacing: 0; }
+  .orgvo .orgvo-pixel { font-family: var(--font-pixelify), ui-monospace, monospace; font-weight: 500; }
+  .orgvo :focus-visible { outline: 2px solid var(--orgvo-ink); outline-offset: 2px; }
+  .orgvo .orgvo-lift { animation: lift-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+  .orgvo-workspace {
+    --orgvo-canvas: #f7f8fb;
+    --orgvo-panel: #f2f4f8;
+    --orgvo-line: #e2e6ef;
+    --orgvo-ink: #171d36;
+    --orgvo-ink-2: #3d4761;
+    --orgvo-muted: #596580;
+    --orgvo-shadow: 0 8px 24px -16px #26345a80;
+    --orgvo-bar: 3.75rem;
+    background: var(--orgvo-canvas);
+  }
+  .orgvo-workspace h1 { font-weight: 650; }
+  .orgvo-workspace .orgvo-card,
+  .orgvo-workspace .orgvo-panel { border-radius: 1rem; }
+  .orgvo-workspace :focus-visible { outline-color: var(--orgvo-accent); }
+  .orgvo-workspace :where(button, a):disabled { cursor: not-allowed; }
+}
+
+@layer components {
+  .orgvo-page {
+    width: 100%;
+    max-width: 74rem;
+    margin-inline: auto;
+    padding: clamp(1.25rem, 3.6vw, 3rem) clamp(1rem, 3.6vw, 3rem) 3.5rem;
+  }
+  .orgvo-surface {
+    border: 1px solid var(--orgvo-line);
+    border-radius: 1rem;
+    background: var(--orgvo-bg);
+    box-shadow: var(--orgvo-shadow);
+  }
+}

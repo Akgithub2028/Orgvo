@@ -1,0 +1,15 @@
+@import "../../web/app/globals.css";
+@import "../../web/app/(app)/orgvo.css";
+
+@source "../../web/components";
+@source "../../web/lib";
+
+/* Character motion lives on the landing page only: a two-frame pixel bob. */
+@keyframes orgvo-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6%); }
+}
+.orgvo-bob { animation: orgvo-bob 1.6s steps(1, end) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .orgvo-bob { animation: none; }
+}

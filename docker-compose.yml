@@ -1,0 +1,140 @@
+name: orgvo
+
+x-env: &env
+  ORGVO_QDRANT_URL: http://qdrant:6333
+  ORGVO_MODELS_URL: http://models:8766
+  ORGVO_DATABASE_URL: ${ORGVO_DATABASE_URL:-postgresql+asyncpg://orgvo:orgvo@postgres:5432/orgvo}
+  ORGVO_LIVE_PATH: ${ORGVO_LIVE_PATH:-/app/data/orgvo/live.sqlite}
+  ORGVO_UPLOADS_PATH: ${ORGVO_UPLOADS_PATH:-/app/data/orgvo/uploads}
+  ORGVO_REDIS_URL: redis://redis:6379/0
+  ORGVO_API_URL: http://api:8000
+  ORGVO_MCP_URL: http://search:8765/mcp
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.19.1
+    ports: ["127.0.0.1:${ORGVO_QDRANT_PORT:-6333}:6333"]
+    volumes: [qdrant:/qdrant/storage]
+    environment:
+      QDRANT__SERVICE__MAX_REQUEST_SIZE_MB: "64"
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17
+    ports: ["127.0.0.1:${ORGVO_POSTGRES_PORT:-5432}:5432"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-orgvo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orgvo}
+      POSTGRES_DB: ${POSTGRES_DB:-orgvo}
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:8
+    ports: ["127.0.0.1:${ORGVO_REDIS_PORT:-6379}:6379"]
+    volumes: [redis:/data]
+    restart: unless-stopped
+
+  migrate:
+    image: orgvo
+    build: { context: ., dockerfile: docker/app.Dockerfile }
+    command: alembic upgrade head
+    environment: *env
+    volumes: [data:/app/data]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  models:
+    image: orgvo-models
+    build: { context: ., dockerfile: docker/models.Dockerfile }
+    gpus: all
+    volumes: [hf:/hf]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8766/health')"]
+      interval: 10s
+      start_period: 30m
+      retries: 6
+    restart: unless-stopped
+
+  search:
+    image: orgvo
+    command: orgvo-search --backend qdrant --host 0.0.0.0
+    environment: *env
+    volumes: [data:/app/data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      qdrant: { condition: service_started }
+      models: { condition: service_healthy }
+    restart: unless-stopped
+
+  api:
+    image: orgvo
+    command: orgvo-api --host 0.0.0.0 ${ORGVO_API_ARGS:-}
+    # Codex's read-only sandbox (bubblewrap) needs user namespaces, which Docker's default seccomp profile blocks.
+    security_opt: [seccomp=unconfined]
+    environment:
+      <<: *env
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes: [data:/app/data, codex:/root/.codex]
+    ports: ["127.0.0.1:${ORGVO_API_PORT:-8000}:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      search: { condition: service_started }
+    restart: unless-stopped
+
+  worker:
+    image: orgvo
+    command: orgvo-worker
+    environment: *env
+    volumes: [data:/app/data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      models: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    image: orgvo-web
+    build: { context: web, args: { ORGVO_API_URL: http://api:8000 } }
+    ports: ["127.0.0.1:${ORGVO_WEB_PORT:-3000}:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+
+  slack:
+    profiles: [slack]
+    image: orgvo
+    command: orgvo-slack run
+    security_opt: [seccomp=unconfined]
+    environment:
+      <<: *env
+      ORGVO_SLACK_BOT_TOKEN: ${ORGVO_SLACK_BOT_TOKEN:-}
+      ORGVO_SLACK_APP_TOKEN: ${ORGVO_SLACK_APP_TOKEN:-}
+      ORGVO_SLACK_USERS: ${ORGVO_SLACK_USERS:-{}}
+    volumes: [data:/app/data, codex:/root/.codex]
+    depends_on: [api]
+    restart: unless-stopped
+
+  opensearch:
+    profiles: [research]
+    image: opensearchproject/opensearch:2.19.1
+    container_name: erb-opensearch
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - OPENSEARCH_JAVA_OPTS=-Xms3g -Xmx3g
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - erb-opensearch-data:/usr/share/opensearch/data
+
+volumes:
+  data:
+  codex:
+  qdrant:
+  postgres:
+  redis:
+  hf:
+  erb-opensearch-data:
