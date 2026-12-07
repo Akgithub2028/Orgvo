@@ -1,41 +1,35 @@
-<div align="center">
-
 # Orgvo
 
-**Ask a question. See the evidence. Keep the decision.**
+**An open-source, self-hosted knowledge workspace for engineering teams.**
 
-Orgvo gives your team one place to ask about past work, open the original sources, and turn approved decisions into searchable shared memory. Use it in the web workspace or directly in Slack.
+What did we decide about the rollout? Who owns the service now? Orgvo answers questions like these in a web workspace or in Slack, with citations you can open. When the team makes a decision worth keeping, an admin can approve it as a searchable note.
 
-[Explore the demo](#experience-orgvo) · [Run Orgvo](#run-your-own-workspace) · [Connect your sources](docs/connectors.md)
+[See the demo](#see-orgvo-in-action) · [Run it locally](#run-orgvo-locally) · [Read the architecture](docs/architecture.md)
 
-</div>
+![Orgvo's web app showing a canary rollout answer beside the Slack thread it cites](docs/brand/after/document-1440.png)
 
-![Orgvo product preview with its shared-memory workspace](docs/media/landing.png)
+## See Orgvo in action
 
-## Experience Orgvo
+In the Redwood Inference sample workspace, ask **“What did we decide about the canary rollout?”** Orgvo finds the approved rollout scope and rollback criteria, then links to the release thread so you can read the decision in context. The sample workspace ships with a prebuilt index of 511,962 documents from EnterpriseRAG-Bench.
 
-The Redwood Inference demo follows a practical question through the product: **What did we decide about the canary rollout?** Follow the recorded search as it runs, read the answer, and open a citation to see the original conversation beside it.
-
-| Ask about a decision | Open the evidence |
+| Workflow | What you can do |
 | --- | --- |
-| [![Orgvo answering the canary rollout question with citations](docs/media/chat.png)](docs/media/chat.png) | [![The cited Slack conversation open next to the answer](docs/media/document.png)](docs/media/document.png) |
+| **Investigate a question** | Follow the search as it runs, open a source beside the answer, and ask a follow-up in the same conversation. |
+| **Record a decision** | Propose a note from the web app or Slack. An admin approves or rejects it, and approved notes become searchable with a record of who approved them. [See the Memory screen](docs/media/memory.png) |
+| **Connect your knowledge** | Sync new messages from Slack channels the bot joins, upload Markdown, text, PDF, and Word documents, or keep a folder indexed as files change. [Connector guide](docs/connectors.md) |
+| **Work where you already are** | Mention Orgvo or send it a DM in Slack. Other agent clients can use MCP to search, read documents, look up teammates, and propose notes. [Slack setup](docs/slack.md) |
 
-These screenshots show the recorded Redwood demo running locally in Firefox. Redwood is a sample workspace with 511,962 documents from the EnterpriseRAG-Bench corpus. [Explore the dataset](https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench)
+## How it works
 
-## One workspace for answers and decisions
+- **Answering.** The Next.js workspace receives search activity and answers from FastAPI as server-sent events. The agent calls Orgvo’s MCP tools. The search service retrieves BM25 document matches and dense chunk matches from Qdrant, fuses their rankings, and reranks the top candidates with Qwen3.
+- **Indexing.** Uploads, connector changes, and approved notes write to Postgres with a transactional outbox. A worker processes events from Redis Streams and updates Qdrant and SQLite full-text search. Failed indexing jobs can be retried from the stream.
+- **Running the stack.** Docker Compose packages the web app, API, search, indexing worker, and GPU model service. GitHub Actions runs the Python and TypeScript tests, builds the web app, and validates the Compose configuration.
 
-| Workflow | What your team can do |
-| --- | --- |
-| **Ask and verify** | Ask about a rollout, incident, or customer decision. Follow the search steps and open cited messages, tickets, and documents alongside the answer. |
-| **Keep what the team decides** | Propose a note in Orgvo or Slack. An admin can approve it for everyone to search, with a record of who approved it and where it came from. |
-| **Bring your sources** | Sync Slack, upload files in the workspace, or index a folder of Markdown, text, PDF, and Word documents. [Connector guide](docs/connectors.md) |
-| **Work in Slack** | Mention Orgvo or send it a DM. Watch its search progress and review memory proposals from the thread. Optional proactive replies run under an hourly budget. [Slack setup](docs/slack.md) |
-| **Find the right person** | Ask who owns a decision or who to talk to. Orgvo builds a people directory from the indexed material. |
-| **Share the index with agents** | Use MCP to search, read documents, find people, and propose memories from other clients. [Architecture](docs/architecture.md) |
+The search pipeline behind Orgvo was evaluated on **350 held-out EnterpriseRAG-Bench questions**. It reached **82.2% Recall@10** versus **70.2%** for BM25 on questions with labeled sources. Its combined answer score was **67.9 versus 47.7** using the same judging setup for both. [Methodology and results](docs/benchmark.md#held-out-test-run-once-config-locked-on-dev)
 
-## Run your own workspace
+## Run Orgvo locally
 
-Orgvo is open source and self-hosted. The full stack requires Docker Compose, about 6 GB of RAM for Docker, about 40 GB of free disk, and an NVIDIA GPU with at least 3 GB of free VRAM.
+You’ll need Docker Compose, an NVIDIA GPU with at least 3 GB of free VRAM, about 6 GB of RAM for Docker, and about 40 GB of free disk space.
 
 ```bash
 git clone https://github.com/Akgithub2028/Orgvo.git orgvo
@@ -46,16 +40,10 @@ docker compose run --rm api codex login --device-auth
 docker compose run --rm api orgvo demo
 ```
 
-Open **http://localhost:3000** and pick a Redwood teammate. Choose Monica Patel or Vivek Kulkarni to try approving shared memories. The demo command loads the 9.1 GB prebuilt index.
+Open **http://localhost:3000**. Pick Monica Patel in the demo to try both asking a question and approving a note. The demo command downloads a 9.1 GB prebuilt index. [Quickstart and troubleshooting](docs/quickstart.md)
 
-Codex CLI is the default answer runtime. You can also configure an OpenAI-compatible endpoint in Settings and skip the device login. See the model guide for provider validation status. [Quickstart and troubleshooting](docs/quickstart.md) · [Model setup](docs/models.md) · [Demo index](https://huggingface.co/datasets/LatencySlaYer/orgvo-redwood-index)
+Codex CLI is the default answer runtime. To use an OpenAI-compatible endpoint, skip the device login and configure the endpoint in Settings. That runtime is covered by unit tests with a simulated provider. [Model setup and validation status](docs/models.md)
 
-## Evaluation and release scope
+The current release serves one English-language workspace and processes one question at a time. The demo identity picker lets you act as any sample user, so keep the deployment on localhost.
 
-Orgvo scored **81.8** on the 150 development questions in EnterpriseRAG-Bench using Codex at medium effort and the benchmark's judging harness. Retrieval found a labeled source in the top ten for **73.4%** of the 141 development questions with source labels. [Benchmark methodology and results](docs/benchmark.md)
-
-The current release supports one English-language workspace and one active question at a time. The demo identity picker grants access as the selected user, so keep the deployment on localhost. The full stack was tested on Windows 11 with Docker Desktop and an RTX 3050 laptop GPU.
-
-## License and credits
-
-Orgvo is available under the [MIT License](LICENSE). Redwood Inference comes from [Onyx’s EnterpriseRAG-Bench](https://github.com/onyx-dot-app/EnterpriseRAG-Bench) benchmark. Search uses [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) and [Qwen3-Reranker-0.6B](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B).
+[MIT License](LICENSE) · [EnterpriseRAG-Bench dataset](https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench)
